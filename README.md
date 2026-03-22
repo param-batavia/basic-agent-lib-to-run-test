@@ -25,6 +25,30 @@ uv run agent-demo stats
 uv run pytest
 ```
 
+## Setup checklist
+
+1. Install Python 3.11+.
+2. Install `uv` (https://docs.astral.sh/uv/getting-started/installation/).
+3. From repository root, install deps:
+	- `uv sync --dev`
+4. Run tests:
+	- `uv run pytest`
+5. Run the CLI:
+	- `uv run agent-demo add "first task"`
+	- `uv run agent-demo list`
+
+## Verify repo is healthy
+
+- `uv run pytest` should pass.
+- `uv run agent-demo stats` should run without errors.
+- Exit status should be `0` for successful commands.
+
+## Common issues
+
+- If `uv` is missing, install it first, then re-run `uv sync --dev`.
+- If command is not found, run from repo root and use `uv run ...`.
+- If dependencies look stale, run `uv sync --dev` again.
+
 ## Current implemented features
 
 - In-memory task management
