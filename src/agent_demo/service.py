@@ -1,17 +1,15 @@
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
+from datetime import datetime, UTC
 from pathlib import Path
 
 from .models import Task
 
 
 class TaskService:
-    """Application service for task workflows.
-
-    This class is intentionally simple and incomplete by design, so it can be
-    extended by contributors/agents over time.
-    """
+    """Application service for task workflows."""
 
     def __init__(self) -> None:
         self._tasks: list[Task] = []
@@ -50,23 +48,49 @@ class TaskService:
         open_count = total - done
         return {"total": total, "open": open_count, "done": done}
 
-    # ---- intentionally unfinished API surface ----
-
     def delete_task(self, task_id: int) -> None:
-        """Delete a task by ID (future feature)."""
-        raise NotImplementedError("delete_task() will be implemented later")
+        """Delete a task by ID."""
+        task = self._find_by_id(task_id)
+        if task is None:
+            raise KeyError(f"task {task_id} not found")
+        self._tasks.remove(task)
 
     def update_task_title(self, task_id: int, new_title: str) -> Task:
-        """Update task title (future feature)."""
-        raise NotImplementedError("update_task_title() will be implemented later")
+        """Update the title of an existing task."""
+        new_title = new_title.strip()
+        if not new_title:
+            raise ValueError("title cannot be empty")
+        task = self._find_by_id(task_id)
+        if task is None:
+            raise KeyError(f"task {task_id} not found")
+        task.title = new_title
+        return task
 
     def save_to_json(self, path: str | Path) -> None:
-        """Persist task data to JSON (future feature)."""
-        raise NotImplementedError("save_to_json() will be implemented later")
+        """Persist task data to a JSON file."""
+        data = {
+            "next_id": self._next_id,
+            "tasks": [
+                {**asdict(t), "created_at": t.created_at.isoformat()}
+                for t in self._tasks
+            ],
+        }
+        Path(path).write_text(json.dumps(data, indent=2))
 
     def load_from_json(self, path: str | Path) -> None:
-        """Load task data from JSON (future feature)."""
-        raise NotImplementedError("load_from_json() will be implemented later")
+        """Load task data from a JSON file, replacing current state."""
+        raw = json.loads(Path(path).read_text())
+        self._tasks = [
+            Task(
+                id=t["id"],
+                title=t["title"],
+                done=t["done"],
+                tags=t["tags"],
+                created_at=datetime.fromisoformat(t["created_at"]),
+            )
+            for t in raw["tasks"]
+        ]
+        self._next_id = raw["next_id"]
 
     # ---- internal helpers ----
 

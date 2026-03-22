@@ -1,3 +1,4 @@
+import json
 import pytest
 
 from agent_demo.service import TaskService
@@ -36,13 +37,79 @@ def test_stats_are_reported() -> None:
     assert service.stats() == {"total": 2, "open": 1, "done": 1}
 
 
-@pytest.mark.parametrize("method_name", ["delete_task", "update_task_title", "save_to_json", "load_from_json"])
-def test_unfinished_methods_raise_not_implemented(method_name: str) -> None:
+def test_delete_task_removes_it() -> None:
     service = TaskService()
-    method = getattr(service, method_name)
+    task = service.create_task("to delete")
+    service.delete_task(task.id)
+    assert service.list_tasks() == []
 
-    with pytest.raises(NotImplementedError):
-        if method_name in {"delete_task", "load_from_json", "save_to_json"}:
-            method(1 if method_name == "delete_task" else "tasks.json")
-        else:
-            method(1, "updated")
+
+def test_delete_task_raises_for_missing_id() -> None:
+    service = TaskService()
+    with pytest.raises(KeyError):
+        service.delete_task(999)
+
+
+def test_update_task_title_changes_title() -> None:
+    service = TaskService()
+    task = service.create_task("old title")
+    updated = service.update_task_title(task.id, "new title")
+    assert updated.title == "new title"
+    assert service.list_tasks()[0].title == "new title"
+
+
+def test_update_task_title_raises_for_missing_id() -> None:
+    service = TaskService()
+    with pytest.raises(KeyError):
+        service.update_task_title(999, "title")
+
+
+def test_update_task_title_raises_for_empty_title() -> None:
+    service = TaskService()
+    task = service.create_task("original")
+    with pytest.raises(ValueError):
+        service.update_task_title(task.id, "  ")
+
+
+def test_save_and_load_json_roundtrip(tmp_path) -> None:
+    service = TaskService()
+    t1 = service.create_task("task one", tags=["a"])
+    service.create_task("task two")
+    service.complete_task(t1.id)
+
+    path = tmp_path / "tasks.json"
+    service.save_to_json(path)
+
+    service2 = TaskService()
+    service2.load_from_json(path)
+
+    tasks = service2.list_tasks()
+    assert len(tasks) == 2
+    assert tasks[0].title == "task one"
+    assert tasks[0].done is True
+    assert tasks[0].tags == ["a"]
+    assert tasks[1].title == "task two"
+    assert tasks[1].done is False
+
+
+def test_save_to_json_creates_valid_json(tmp_path) -> None:
+    service = TaskService()
+    service.create_task("check json")
+    path = tmp_path / "out.json"
+    service.save_to_json(path)
+    data = json.loads(path.read_text())
+    assert "tasks" in data
+    assert "next_id" in data
+
+
+def test_load_from_json_restores_next_id(tmp_path) -> None:
+    service = TaskService()
+    service.create_task("first")
+    service.create_task("second")
+    path = tmp_path / "tasks.json"
+    service.save_to_json(path)
+
+    service2 = TaskService()
+    service2.load_from_json(path)
+    new_task = service2.create_task("third")
+    assert new_task.id == 3
